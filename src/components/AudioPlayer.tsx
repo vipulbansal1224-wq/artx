@@ -3,7 +3,6 @@
 import React from "react";
 import Link from "next/link";
 import {
-  Download,
   Heart,
   Loader2,
   Pause,
@@ -19,6 +18,7 @@ import {
 import { useSoundForge } from "@/lib/store";
 import { formatTime } from "@/lib/seed-tracks";
 import { CoverArt } from "./CoverArt";
+import { DownloadMenu } from "./DownloadMenu";
 
 export function AudioPlayer() {
   const {
@@ -40,7 +40,6 @@ export function AudioPlayer() {
     toggleShuffle,
     cycleRepeat,
     toggleLike,
-    downloadTrack,
   } = useSoundForge();
 
   if (!currentTrack) return null;
@@ -163,15 +162,8 @@ export function AudioPlayer() {
         </div>
 
         {/* Right Controls */}
-        <div className="hidden md:flex items-center justify-end gap-3 w-[220px]">
-          <button
-            onClick={() => downloadTrack(currentTrack)}
-            className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 text-xs font-medium text-zinc-200 hover:bg-white/[0.12] transition-colors"
-            title="Download WAV"
-          >
-            <Download className="h-3.5 w-3.5" />
-            WAV
-          </button>
+        <div className="hidden md:flex items-center justify-end gap-3 w-[230px]">
+          <DownloadMenu track={currentTrack} direction="up" compact />
           <button
             onClick={toggleMute}
             className="text-zinc-400 hover:text-white transition-colors"

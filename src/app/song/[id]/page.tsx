@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
-  Download,
   Heart,
   Pause,
   Play,
@@ -17,6 +16,7 @@ import { formatNumber, formatTime } from "@/lib/seed-tracks";
 import { CoverArt } from "@/components/CoverArt";
 import { Waveform } from "@/components/Waveform";
 import { TrackCard } from "@/components/TrackCard";
+import { DownloadMenu } from "@/components/DownloadMenu";
 
 function SongDetailContent() {
   const params = useParams<{ id: string }>();
@@ -30,7 +30,6 @@ function SongDetailContent() {
     playTrack,
     seekTo,
     toggleLike,
-    downloadTrack,
     setReuseDraft,
     showToast,
   } = useSoundForge();
@@ -171,13 +170,7 @@ function SongDetailContent() {
               <Repeat2 className="h-4 w-4" />
               Remix Prompt
             </button>
-            <button
-              onClick={() => downloadTrack(track)}
-              className="flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:bg-white/[0.1]"
-            >
-              <Download className="h-4 w-4" />
-              Download WAV
-            </button>
+            <DownloadMenu track={track} direction="down" />
             <button
               onClick={handleShare}
               className="flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.04] px-4 py-2.5 text-xs font-semibold text-zinc-200 hover:bg-white/[0.1]"

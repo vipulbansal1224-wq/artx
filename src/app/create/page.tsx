@@ -4,7 +4,6 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Dice5,
-  Download,
   Heart,
   Loader2,
   Music2,
@@ -22,6 +21,7 @@ import { GENRE_CHIPS, PROMPT_IDEAS, formatTime } from "@/lib/seed-tracks";
 import type { GenerateResponse, GenerationMode, ModelVersion, Track, VocalType } from "@/lib/types";
 import { CoverArt } from "@/components/CoverArt";
 import { Waveform } from "@/components/Waveform";
+import { DownloadMenu } from "@/components/DownloadMenu";
 
 const LYRIC_TAGS = ["[Verse 1]", "[Pre-Chorus]", "[Chorus]", "[Verse 2]", "[Bridge]", "[Drop]", "[Outro]"];
 
@@ -38,7 +38,6 @@ export default function CreatePage() {
     currentTime,
     duration,
     seekTo,
-    downloadTrack,
     spendCredits,
     reuseDraft,
     setReuseDraft,
@@ -685,16 +684,7 @@ export default function CreatePage() {
                   >
                     <Repeat2 className="h-4 w-4" />
                   </button>
-                  <button
-                    onClick={() => downloadTrack(track)}
-                    className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.12] transition-colors"
-                    title={track.audioUrl?.startsWith("http") ? "Download MP3" : "Download WAV"}
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    <span className="hidden xl:inline">
-                      {track.audioUrl?.startsWith("http") ? "MP3" : "WAV"}
-                    </span>
-                  </button>
+                  <DownloadMenu track={track} direction="down" />
                   {track.isUserCreated && (
                     <button
                       onClick={() => deleteUserTrack(track.id)}
