@@ -1,26 +1,64 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: #050507;
+  --foreground: #ffffff;
+  --surface: #111115;
+  --surface-elevated: #19191f;
+  --border: rgba(255, 255, 255, 0.08);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: #050507;
+  color: #ffffff;
+  overflow-x: hidden;
 }
+
+/* Custom sleek dark scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.25);
+}
+
+/* Animated Suno-inspired radial glow */
+.suno-hero-glow {
+  background:
+    radial-gradient(ellipse 65% 45% at 50% 0%, rgba(255, 95, 109, 0.26), transparent 65%),
+    radial-gradient(ellipse 45% 40% at 80% 15%, rgba(255, 154, 60, 0.18), transparent 65%),
+    radial-gradient(ellipse 50% 45% at 20% 20%, rgba(168, 85, 247, 0.16), transparent 65%);
+}
+
+.suno-gradient-btn {
+  background: linear-gradient(135deg, #ff5f6d 0%, #ff7a3d 52%, #e62e9c 100%);
+}
+.suno-gradient-btn:hover {
+  filter: brightness(1.08);
+}
+
+/* Equalizer animation for currently playing track */
+@keyframes eq-bar {
+  0%, 100% { transform: scaleY(0.25); }
+  50% { transform: scaleY(1); }
+}
+.eq-bar-1 { animation: eq-bar 0.75s ease-in-out infinite; }
+.eq-bar-2 { animation: eq-bar 0.6s ease-in-out 0.15s infinite; }
+.eq-bar-3 { animation: eq-bar 0.85s ease-in-out 0.3s infinite; }
+.eq-bar-4 { animation: eq-bar 0.65s ease-in-out 0.1s infinite; }
