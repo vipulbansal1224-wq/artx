@@ -465,6 +465,7 @@ export function SoundForgeProvider({ children }: { children: React.ReactNode }) 
 
   const spendCredits = useCallback(
     (amount: number) => {
+      if (user.isOwner) return true;
       if (user.credits < amount) {
         showToast("Not enough credits! Upgrade or top up in Pricing.", "error");
         setAuthModalOpen(true);
@@ -473,20 +474,37 @@ export function SoundForgeProvider({ children }: { children: React.ReactNode }) 
       setUser((prev) => ({ ...prev, credits: prev.credits - amount }));
       return true;
     },
-    [showToast, user.credits]
+    [showToast, user.credits, user.isOwner]
   );
 
   const signInDemo = useCallback(
     (name: string, email: string) => {
+      const cleanName = name.trim() || "Creator";
+      const cleanEmail = email.trim() || "creator@soundforge.ai";
+      const lowerName = cleanName.toLowerCase();
+      const lowerEmail = cleanEmail.toLowerCase();
+      const isOwner =
+        lowerName === "vipul" ||
+        lowerName === "vipul bansal" ||
+        lowerEmail.includes("vipulbansal");
+
       setUser((prev) => ({
         ...prev,
-        name: name.trim() || "Creator",
-        email: email.trim() || "creator@soundforge.ai",
+        name: cleanName,
+        email: cleanEmail,
         isSignedIn: true,
-        credits: Math.max(prev.credits, 50),
+        isOwner,
+        plan: isOwner ? "studio" : prev.plan,
+        credits: isOwner ? 999999 : Math.max(prev.credits, 50),
+        maxCredits: isOwner ? 999999 : Math.max(prev.maxCredits, 50),
       }));
       setAuthModalOpen(false);
-      showToast(`Welcome, ${name.trim() || "Creator"}!`, "success");
+      showToast(
+        isOwner
+          ? `Welcome ${cleanName}! Free Unlimited Owner Access active.`
+          : `Welcome, ${cleanName}!`,
+        "success"
+      );
     },
     [showToast]
   );

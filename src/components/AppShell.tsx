@@ -80,19 +80,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Zap className="h-3.5 w-3.5 text-[#ffb347]" />
               Credits
             </span>
-            <span className="font-mono text-white font-semibold">{user.credits.toLocaleString()}</span>
+            <span className="font-mono text-white font-semibold">
+              {user.isOwner ? "∞ FREE" : user.credits.toLocaleString()}
+            </span>
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10 mb-3">
             <div
               className="h-full suno-gradient-btn"
-              style={{ width: `${Math.min(100, (user.credits / Math.max(1, user.maxCredits)) * 100)}%` }}
+              style={{
+                width: user.isOwner
+                  ? "100%"
+                  : `${Math.min(100, (user.credits / Math.max(1, user.maxCredits)) * 100)}%`,
+              }}
             />
           </div>
           <Link
             href="/pricing"
             className="block w-full rounded-full suno-gradient-btn py-1.5 text-center text-xs font-bold text-white transition-all"
           >
-            {user.plan === "free" ? "Upgrade to Pro" : `${user.plan.toUpperCase()} Plan`}
+            {user.isOwner
+              ? "OWNER · FREE UNLIMITED"
+              : user.plan === "free"
+                ? "Upgrade to Pro"
+                : `${user.plan.toUpperCase()} Plan`}
           </Link>
         </div>
 
@@ -136,7 +146,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex items-center gap-2">
           <span className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 text-xs font-mono text-amber-300">
             <Zap className="h-3 w-3" />
-            {user.credits}
+            {user.isOwner ? "∞ FREE" : user.credits}
           </span>
           <button
             onClick={() => setAuthModalOpen(true)}

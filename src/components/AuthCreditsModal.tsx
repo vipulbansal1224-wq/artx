@@ -38,7 +38,9 @@ export function AuthCreditsModal() {
             </h2>
             <p className="text-xs text-zinc-400">
               {user.isSignedIn
-                ? `${user.plan.toUpperCase()} Plan · ${user.credits.toLocaleString()} credits left`
+                ? user.isOwner
+                  ? "OWNER · Free Unlimited Access (No credit limit)"
+                  : `${user.plan.toUpperCase()} Plan · ${user.credits.toLocaleString()} credits left`
                 : "Get 50 free daily credits to generate & download songs"}
             </p>
           </div>
@@ -58,21 +60,25 @@ export function AuthCreditsModal() {
               <div className="flex justify-between">
                 <span className="text-zinc-400">Active Plan</span>
                 <span className="rounded-full bg-[#ff5f6d]/20 px-2.5 py-0.5 text-xs font-semibold uppercase text-[#ff8b7a]">
-                  {user.plan}
+                  {user.isOwner ? "OWNER FREE" : user.plan}
                 </span>
               </div>
               <div className="pt-2">
                 <div className="flex justify-between text-xs mb-1">
                   <span className="text-zinc-400">Credit Balance</span>
                   <span className="text-white font-mono">
-                    {user.credits.toLocaleString()} / {user.maxCredits.toLocaleString()}
+                    {user.isOwner
+                      ? "∞ Unlimited (Free)"
+                      : `${user.credits.toLocaleString()} / ${user.maxCredits.toLocaleString()}`}
                   </span>
                 </div>
                 <div className="h-2 rounded-full bg-white/10 overflow-hidden">
                   <div
                     className="h-full suno-gradient-btn"
                     style={{
-                      width: `${Math.min(100, (user.credits / Math.max(1, user.maxCredits)) * 100)}%`,
+                      width: user.isOwner
+                        ? "100%"
+                        : `${Math.min(100, (user.credits / Math.max(1, user.maxCredits)) * 100)}%`,
                     }}
                   />
                 </div>
@@ -131,6 +137,18 @@ export function AuthCreditsModal() {
               className="w-full rounded-full bg-white py-2.5 text-sm font-bold text-black hover:bg-zinc-200 transition-colors"
             >
               Continue as Creator
+            </button>
+
+            <div className="relative py-1 text-center text-[10px] uppercase tracking-widest text-zinc-500">
+              or quick owner access
+            </div>
+
+            <button
+              type="button"
+              onClick={() => signInDemo("Vipul Bansal", "vipul@soundforge.ai")}
+              className="w-full rounded-full suno-gradient-btn py-2.5 text-sm font-bold text-white shadow-lg shadow-[#ff5f6d]/20 transition-all"
+            >
+              Login as Vipul Bansal (Free Unlimited)
             </button>
           </form>
         )}

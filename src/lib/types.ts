@@ -58,6 +58,7 @@ export interface UserProfile {
   credits: number;
   maxCredits: number;
   isSignedIn: boolean;
+  isOwner?: boolean;
 }
 
 export interface GenerateRequest {
