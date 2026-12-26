@@ -57,6 +57,26 @@ export default function CreatePage() {
   const [trackDuration, setTrackDuration] = useState(28);
   const [isGenerating, setIsGenerating] = useState(false);
   const [isWritingLyrics, setIsWritingLyrics] = useState(false);
+  const [pollingStatus, setPollingStatus] = useState<string>("");
+  const [liveApiInfo, setLiveApiInfo] = useState<{
+    checked: boolean;
+    liveApiConfigured: boolean;
+    providerHost: string | null;
+  }>({ checked: false, liveApiConfigured: false, providerHost: null });
+
+  // Probe backend to check Option A (real AI vocal MP3 API) vs Option B (demo synth)
+  useEffect(() => {
+    fetch("/api/status")
+      .then((r) => r.json())
+      .then((d) =>
+        setLiveApiInfo({
+          checked: true,
+          liveApiConfigured: Boolean(d.liveApiConfigured),
+          providerHost: d.providerHost || null,
+        })
+      )
+      .catch(() => setLiveApiInfo({ checked: true, liveApiConfigured: false, providerHost: null }));
+  }, []);
 
   // Hydrate prompt if user clicked "Remix" or came from homepage composer
   useEffect(() => {
@@ -114,6 +134,7 @@ export default function CreatePage() {
     if (!spendCredits(10)) return;
 
     setIsGenerating(true);
+    setPollingStatus("Submitting track request...");
     try {
       const res = await fetch("/api/generate", {
         method: "POST",
@@ -132,15 +153,68 @@ export default function CreatePage() {
         }),
       });
 
-      const data = (await res.json()) as GenerateResponse & { error?: string };
+      const data = (await res.json()) as GenerateResponse & {
+        error?: string;
+        status?: string;
+        taskId?: string;
+        genre?: string;
+        fallbackReason?: string;
+      };
+
       if (!res.ok || data.error) {
         showToast(data.error || "Generation failed", "error");
         return;
       }
 
+      // Option A: Async polling for real SunoAPI.org / Kie.ai MP3 vocal generation
+      if (data.status === "PENDING" && data.taskId) {
+        const taskId = data.taskId;
+        const genreParam = encodeURIComponent(data.genre || "bollywood");
+        const maxAttempts = 42; // ~3.5 minutes
+        let completed = false;
+
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+          setPollingStatus(
+            `Generating real AI vocals & MP3... (${attempt * 5}s elapsed)`
+          );
+          await new Promise((resolve) => setTimeout(resolve, 5000));
+
+          const statusRes = await fetch(
+            `/api/status?taskId=${encodeURIComponent(taskId)}&genre=${genreParam}`,
+            { cache: "no-store" }
+          );
+          const statusData = await statusRes.json();
+
+          if (statusData.status === "FAILED") {
+            showToast(statusData.error || "AI vocal generation failed.", "error");
+            completed = true;
+            break;
+          }
+
+          if (statusData.status === "SUCCESS" && Array.isArray(statusData.tracks) && statusData.tracks.length > 0) {
+            const generated = statusData.tracks as Track[];
+            addGeneratedTracks(generated);
+            showToast(`Real AI MP3 ready: "${generated[0]?.title}"`, "success");
+            playTrack(generated[0], [...generated, ...userTracks]);
+            completed = true;
+            break;
+          }
+        }
+
+        if (!completed) {
+          showToast("Generation is taking longer than expected. Please try again shortly.", "info");
+        }
+        return;
+      }
+
+      // Synchronous Option A OR Option B fallback
       const generated = data.tracks as Track[];
       addGeneratedTracks(generated);
-      showToast(`Created 2 new tracks: "${generated[0]?.title}"`, "success");
+      if (data.provider === "local-synth" && data.fallbackReason) {
+        showToast("Demo Mode: Instrumental synth created (add SUNO_API_KEY for real vocals).", "info");
+      } else {
+        showToast(`Created 2 new tracks: "${generated[0]?.title}"`, "success");
+      }
 
       // Automatically play Take A
       if (generated[0]) {
@@ -150,6 +224,7 @@ export default function CreatePage() {
       showToast("Network error while generating music", "error");
     } finally {
       setIsGenerating(false);
+      setPollingStatus("");
     }
   };
 
@@ -259,7 +334,7 @@ export default function CreatePage() {
             <div className="flex flex-wrap gap-1.5">
               {GENRE_CHIPS.slice(0, 8).map((chip) => (
                 <button
-                  key={chip.key}
+                  key={chip.label}
                   type="button"
                   onClick={() =>
                     setPrompt((prev) =>
@@ -334,7 +409,7 @@ export default function CreatePage() {
               <div className="flex flex-wrap gap-1.5">
                 {GENRE_CHIPS.map((chip) => (
                   <button
-                    key={chip.key}
+                    key={chip.label}
                     type="button"
                     onClick={() =>
                       setStyle((prev) => (prev.trim() ? `${prev.trim()}, ${chip.tag}` : chip.tag))
@@ -446,7 +521,8 @@ export default function CreatePage() {
 
       {/* RIGHT PANEL: Generated Workspace Feed */}
       <div className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        {/* Right header */}
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
               <Music2 className="h-6 w-6 text-[#ff7a3d]" />
@@ -468,9 +544,37 @@ export default function CreatePage() {
           )}
         </div>
 
+        {/* Option A / Option B Live Engine Status Banner */}
+        {liveApiInfo.checked && (
+          <div
+            className={`mb-5 rounded-2xl border px-4 py-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+              liveApiInfo.liveApiConfigured
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-100"
+                : "border-amber-500/30 bg-amber-500/10 text-amber-100"
+            }`}
+          >
+            <div>
+              <span className="font-bold">
+                {liveApiInfo.liveApiConfigured
+                  ? "● Live AI Vocal MP3 Engine Active"
+                  : "● Instrumental Demo Mode (No Singing Vocals Yet)"}
+              </span>
+              <p className="text-[11px] opacity-85 mt-0.5">
+                {liveApiInfo.liveApiConfigured
+                  ? `Connected to ${liveApiInfo.providerHost || "Suno-compatible API"} — generates real Punjabi/Hindi/English singing MP3 tracks.`
+                  : "Abhi bina API key ke sirf instrumental synth (.wav) demo banega. Real singing MP3 ke liye Vercel Env Vars mein SUNO_API_KEY add karein."}
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Generating Skeleton */}
         {isGenerating && (
           <div className="mb-4 grid grid-cols-1 gap-3">
+            <div className="rounded-2xl border border-[#ff5f6d]/35 bg-gradient-to-r from-[#ff5f6d]/12 via-[#121217] to-[#121217] p-4 flex items-center gap-3 text-sm font-medium text-[#ffb09a]">
+              <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+              <span>{pollingStatus || "Composing studio tracks..."}</span>
+            </div>
             {[0, 1].map((i) => (
               <div
                 key={i}
@@ -584,10 +688,12 @@ export default function CreatePage() {
                   <button
                     onClick={() => downloadTrack(track)}
                     className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1.5 text-xs font-medium text-zinc-200 hover:bg-white/[0.12] transition-colors"
-                    title="Download WAV"
+                    title={track.audioUrl?.startsWith("http") ? "Download MP3" : "Download WAV"}
                   >
                     <Download className="h-3.5 w-3.5" />
-                    <span className="hidden xl:inline">WAV</span>
+                    <span className="hidden xl:inline">
+                      {track.audioUrl?.startsWith("http") ? "MP3" : "WAV"}
+                    </span>
                   </button>
                   {track.isUserCreated && (
                     <button

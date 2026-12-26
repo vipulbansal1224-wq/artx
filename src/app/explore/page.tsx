@@ -105,7 +105,7 @@ export default function ExplorePage() {
         </button>
         {GENRE_CHIPS.map((chip) => (
           <button
-            key={chip.key}
+            key={chip.label}
             onClick={() => setSelectedGenre(chip.key)}
             className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
               selectedGenre === chip.key

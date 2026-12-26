@@ -229,6 +229,7 @@ Dancing on the boardwalk block`,
 ];
 
 export const GENRE_CHIPS = [
+  { key: "bollywood", label: "Punjabi / Dhol & Tumbi", tag: "punjabi pop, heavy bass, tumbi, dhol, deep male vocals, energetic" },
   { key: "bollywood", label: "Desi / Bollywood", tag: "desi fusion, melodic strings, rhythmic percussion" },
   { key: "lofi", label: "Lo-Fi Chill", tag: "lo-fi chillhop, dusty vinyl, warm Rhodes" },
   { key: "synthwave", label: "Synthwave", tag: "80s synthwave, analog arpeggios, neon pads" },

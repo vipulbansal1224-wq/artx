@@ -367,10 +367,23 @@ export function SoundForgeProvider({ children }: { children: React.ReactNode }) 
   const downloadTrack = useCallback(
     (track: Track) => {
       try {
+        const isRemoteMp3 = Boolean(track.audioUrl && track.audioUrl.startsWith("http"));
+        const safeName = track.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+        if (isRemoteMp3 && track.audioUrl) {
+          const a = document.createElement("a");
+          a.href = track.audioUrl;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          a.download = `${safeName || "soundforge-track"}.mp3`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          showToast(`Opening "${track.title}.mp3"`, "success");
+          return;
+        }
         const url = getPlayableUrl(track);
         const a = document.createElement("a");
         a.href = url;
-        const safeName = track.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
         a.download = `${safeName || "soundforge-track"}.wav`;
         document.body.appendChild(a);
         a.click();

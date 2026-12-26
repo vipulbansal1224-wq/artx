@@ -112,7 +112,7 @@ export default function HomePage() {
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
             {GENRE_CHIPS.slice(0, 6).map((chip) => (
               <button
-                key={chip.key}
+                key={chip.label}
                 onClick={() => {
                   setPrompt(`A ${chip.label.toLowerCase()} song — ${chip.tag}`);
                   showToast(`${chip.label} style selected`, "info");

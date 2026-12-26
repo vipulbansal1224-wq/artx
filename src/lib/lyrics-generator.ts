@@ -1,7 +1,11 @@
 import type { GenreKey } from "./types";
 
 const GENRE_KEYWORDS: Record<GenreKey, string[]> = {
-  bollywood: ["bollywood", "hindi", "desi", "punjabi", "bhangra", "sufi", "qawwali", "tabla", "sitar", "dil", "ishq", "pyaar", "raat", "baarish", "chai", "mumbai"],
+  bollywood: [
+    "bollywood", "hindi", "desi", "punjabi", "bhangra", "sufi", "qawwali", "tabla", "sitar",
+    "tumbi", "dhol", "koka", "sohniye", "dil", "ishq", "pyaar", "raat", "baarish", "chai", "mumbai",
+    "ਕੋਕਾ", "ਢੋਲ", "ਤੁੰਬੀ", "ਪੰਜਾਬੀ", "ਦਿਲ", "ਇਸ਼ਕ", "ਸੋਹਣੀਏ", "ਹਾਏ",
+  ],
   lofi: ["lofi", "lo-fi", "chill", "study", "rain", "sleep", "relax", "vinyl", "nostalgic", "soft", "cozy", "coffee"],
   synthwave: ["synthwave", "synth", "80s", "retro", "neon", "cyberpunk", "vaporwave", "outrun", "night drive", "futuristic", "laser"],
   hiphop: ["hip hop", "hip-hop", "rap", "trap", "drill", "boom bap", "808", "beat", "flow", "street", "freestyle"],

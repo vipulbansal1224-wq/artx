@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import type { GenerateRequest, GenerateResponse, Track } from "@/lib/types";
+import type { GenerateRequest, Track } from "@/lib/types";
 import {
   coverPaletteForGenre,
   defaultBpmForGenre,
@@ -11,14 +11,29 @@ import {
 } from "@/lib/lyrics-generator";
 import { generateWaveformBars } from "@/lib/audio-engine";
 
+function mapModelForSunoApi(model: string): string {
+  if (model === "v4.5-pro") return "V4_5";
+  if (model === "v4.0") return "V4";
+  return "V3_5";
+}
+
+function getSunoConfig() {
+  const apiKey = process.env.SUNO_API_KEY?.trim() || "";
+  const apiUrl = (process.env.SUNO_API_URL?.trim() || "https://api.sunoapi.org/api/v1").replace(/\/$/, "");
+  return { apiKey, apiUrl };
+}
+
 /**
  * POST /api/generate
  *
- * Plug-and-play backend endpoint for AI music generation:
- * - If SUNO_API_KEY + SUNO_API_URL are set in .env.local, it forwards the request to your Suno-compatible gateway.
- * - If REPLICATE_API_TOKEN is set in .env.local, it can call Meta MusicGen via Replicate.
- * - Otherwise, it seamlessly returns 2 unique musical variations using the built-in browser synth engine
- *   so you & your customers can generate, play, and download real WAV music with zero API setup!
+ * Option A (Live AI Vocal MP3 Generation):
+ *   When SUNO_API_KEY is configured (with optional SUNO_API_URL defaulting to api.sunoapi.org/api/v1
+ *   and compatible with Kie.ai / SunoAPI.org), submits a real async generation job with full custom
+ *   Punjabi/Hindi/English lyrics and returns { status: "PENDING", taskId } for /api/status polling.
+ *
+ * Option B (Honest Instrumental Synth Fallback):
+ *   When SUNO_API_KEY is missing or the upstream API rejects/fails, gracefully returns 2 playable
+ *   instrumental .wav synth tracks labeled clearly as Demo Mode (no vocals).
  */
 export async function POST(req: Request) {
   try {
@@ -52,89 +67,135 @@ export async function POST(req: Request) {
     const lyrics =
       mode === "custom" && body.lyrics?.trim()
         ? body.lyrics.trim()
-        : generateLyricsFromPrompt(prompt || style, instrumental);
+        : mode === "simple" && prompt.includes("[")
+          ? prompt
+          : generateLyricsFromPrompt(prompt || style, instrumental);
 
-    // Optional real Suno-compatible external API integration
-    const sunoApiKey = process.env.SUNO_API_KEY;
-    const sunoApiUrl = process.env.SUNO_API_URL;
-    if (sunoApiKey && sunoApiUrl) {
-      const upstream = await fetch(`${sunoApiUrl.replace(/\/$/, "")}/generate`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${sunoApiKey}`,
-        },
-        body: JSON.stringify({
-          prompt: mode === "custom" ? lyrics : prompt,
-          tags: style,
-          title: body.title?.trim() || generateTitleFromPrompt(prompt, genre, Date.now()),
-          make_instrumental: instrumental,
-          model,
-        }),
-      });
+    const baseSeed = Date.now() % 10000000;
+    const resolvedTitle =
+      body.title?.trim() || generateTitleFromPrompt(prompt || style, genre, baseSeed);
 
-      if (upstream.ok) {
-        const data = await upstream.json();
-        const items = Array.isArray(data) ? data : data.data || data.clips || [];
-        const tracks: Track[] = items.slice(0, 2).map((item: Record<string, unknown>, i: number) => {
-          const seed = Math.floor(Math.random() * 900000) + 10000;
-          return {
-            id: String(item.id || `suno-${Date.now()}-${i}`),
-            title: String(item.title || body.title || generateTitleFromPrompt(prompt, genre, seed)),
-            artist: "You",
-            prompt,
-            style,
-            genre,
-            mood,
-            lyrics: String(item.lyric || lyrics),
+    // ===== OPTION A: REAL SUNO-COMPATIBLE VOCAL MP3 API =====
+    const { apiKey, apiUrl } = getSunoConfig();
+    let fallbackReason: string | undefined;
+
+    if (apiKey) {
+      try {
+        const isCustomPayload = mode === "custom" || Boolean(body.lyrics?.trim()) || prompt.includes("[");
+        const upstream = await fetch(`${apiUrl}/generate`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${apiKey}`,
+          },
+          body: JSON.stringify({
+            customMode: isCustomPayload,
             instrumental,
-            vocalType,
-            model,
-            bpm,
-            duration: Number(item.duration || duration),
-            createdAt: new Date().toISOString(),
-            plays: 1,
-            likes: 0,
-            isUserCreated: true,
-            seed,
-            coverColors: coverPaletteForGenre(genre, seed),
-            waveform: generateWaveformBars(seed),
-            audioUrl: item.audio_url ? String(item.audio_url) : undefined,
-            provider: "suno-api",
-            variationLabel: i === 0 ? "Take A" : "Take B",
-          };
+            model: mapModelForSunoApi(model),
+            prompt: isCustomPayload ? lyrics : prompt,
+            style: isCustomPayload ? style : undefined,
+            tags: isCustomPayload ? style : undefined,
+            title: isCustomPayload ? resolvedTitle.slice(0, 80) : undefined,
+            vocalGender: vocalType === "female" ? "f" : vocalType === "male" ? "m" : undefined,
+          }),
         });
 
-        if (tracks.length > 0) {
-          const response: GenerateResponse = {
-            provider: "suno-api",
-            message: "Generated with connected AI Music API.",
-            tracks,
-            creditsUsed: 10,
-          };
-          return NextResponse.json(response);
+        const rawText = await upstream.text();
+        let data: Record<string, unknown> = {};
+        try {
+          data = JSON.parse(rawText) as Record<string, unknown>;
+        } catch {
+          data = {};
         }
+
+        if (upstream.ok) {
+          const payload = (data.data as Record<string, unknown>) || data;
+          const taskId = payload.taskId || payload.task_id || data.taskId;
+
+          // Case 1: Async taskId returned (standard SunoAPI.org / Kie.ai flow)
+          if (typeof taskId === "string" && taskId.length > 0) {
+            return NextResponse.json({
+              status: "PENDING",
+              provider: "suno-api",
+              taskId,
+              genre,
+              title: resolvedTitle,
+              message: "Generating real AI vocal MP3 song... Please wait ~30-90 seconds.",
+              creditsUsed: 10,
+            });
+          }
+
+          // Case 2: Synchronous clips array returned immediately
+          const items = Array.isArray(payload)
+            ? payload
+            : ((payload.clips || payload.data || data.clips || []) as Record<string, unknown>[]);
+
+          if (Array.isArray(items) && items.length > 0) {
+            const tracks: Track[] = items.slice(0, 2).map((item, i) => {
+              const seed = baseSeed + i * 7919;
+              const audioUrl = item.audioUrl || item.audio_url;
+              return {
+                id: String(item.id || `suno-${Date.now()}-${i}`),
+                title: String(item.title || resolvedTitle),
+                artist: "You",
+                prompt,
+                style,
+                genre,
+                mood,
+                lyrics: String(item.lyric || lyrics),
+                instrumental,
+                vocalType,
+                model,
+                bpm,
+                duration: Number(item.duration || 120),
+                createdAt: new Date().toISOString(),
+                plays: 1,
+                likes: 0,
+                isUserCreated: true,
+                seed,
+                coverColors: coverPaletteForGenre(genre, seed),
+                waveform: generateWaveformBars(seed),
+                audioUrl: typeof audioUrl === "string" ? audioUrl : undefined,
+                provider: "suno-api",
+                variationLabel: i === 0 ? "Take A" : "Take B",
+              };
+            });
+
+            return NextResponse.json({
+              status: "SUCCESS",
+              provider: "suno-api",
+              message: "Generated real AI vocal MP3 tracks!",
+              tracks,
+              creditsUsed: 10,
+            });
+          }
+        }
+
+        fallbackReason = `Live AI API returned ${upstream.status}${data.msg ? `: ${String(data.msg)}` : ""}. Switched to Instrumental Demo Mode.`;
+      } catch (apiErr) {
+        console.error("Live AI API failed, falling back to Option B:", apiErr);
+        fallbackReason = "Live AI API unreachable. Switched to Instrumental Demo Mode.";
       }
+    } else {
+      fallbackReason =
+        "SUNO_API_KEY not configured yet — running in Instrumental Synth Demo Mode (no singing vocals).";
     }
 
-    // Default Built-in Studio Engine: returns 2 unique playable variations (Take A & Take B)
-    const baseSeed = Date.now() % 10000000;
-    const baseTitle = body.title?.trim() || generateTitleFromPrompt(prompt || style, genre, baseSeed);
-
+    // ===== OPTION B: HONEST INSTRUMENTAL DEMO FALLBACK =====
     const tracks: Track[] = [0, 1].map((idx) => {
       const seed = baseSeed + idx * 7919 + Math.floor(Math.random() * 999);
-      const trackBpm = idx === 0 ? bpm : Math.min(165, Math.max(66, bpm + (idx % 2 === 1 ? 4 : -4)));
+      const trackBpm = idx === 0 ? bpm : Math.min(165, Math.max(66, bpm + 4));
       const trackDuration = idx === 0 ? duration : Math.min(40, duration + 2);
       return {
         id: `track-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
-        title: idx === 0 ? baseTitle : `${baseTitle} (Alt)`,
+        title: idx === 0 ? resolvedTitle : `${resolvedTitle} (Alt)`,
         artist: "You",
         prompt: prompt || style,
         style,
         genre,
         mood,
         lyrics,
-        instrumental,
+        instrumental: true,
         vocalType,
         model,
         bpm: trackBpm,
@@ -147,18 +208,18 @@ export async function POST(req: Request) {
         coverColors: coverPaletteForGenre(genre, seed + idx),
         waveform: generateWaveformBars(seed),
         provider: "local-synth",
-        variationLabel: idx === 0 ? "Take A" : "Take B",
+        variationLabel: idx === 0 ? "Demo A" : "Demo B",
       };
     });
 
-    const response: GenerateResponse = {
+    return NextResponse.json({
+      status: "SUCCESS",
       provider: "local-synth",
-      message: "Generated 2 playable studio tracks! Connect SUNO_API_KEY in .env.local anytime for vocal AI models.",
+      fallbackReason,
+      message: fallbackReason,
       tracks,
-      creditsUsed: 10,
-    };
-
-    return NextResponse.json(response);
+      creditsUsed: 0,
+    });
   } catch (err) {
     console.error("Generation error:", err);
     return NextResponse.json({ error: "Failed to generate music." }, { status: 500 });
