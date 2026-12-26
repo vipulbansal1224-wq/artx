@@ -82,22 +82,35 @@ export async function POST(req: Request) {
     if (apiKey) {
       try {
         const isCustomPayload = mode === "custom" || Boolean(body.lyrics?.trim()) || prompt.includes("[");
+        const reqOrigin = new URL(req.url).origin;
+        const publicBase =
+          reqOrigin.startsWith("http") && !reqOrigin.includes("localhost")
+            ? reqOrigin
+            : (process.env.NEXT_PUBLIC_APP_URL || "https://soundforge-lyart.vercel.app").replace(/\/$/, "");
+        const callBackUrl = `${publicBase}/api/callback`;
+
+        const requestBody: Record<string, unknown> = {
+          customMode: isCustomPayload,
+          instrumental,
+          model: mapModelForSunoApi(model),
+          prompt: isCustomPayload ? lyrics : prompt,
+          callBackUrl,
+        };
+        if (isCustomPayload) {
+          requestBody.style = style;
+          requestBody.title = resolvedTitle.slice(0, 80);
+        }
+        if (vocalType === "female" || vocalType === "male") {
+          requestBody.vocalGender = vocalType === "female" ? "f" : "m";
+        }
+
         const upstream = await fetch(`${apiUrl}/generate`, {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${apiKey}`,
           },
-          body: JSON.stringify({
-            customMode: isCustomPayload,
-            instrumental,
-            model: mapModelForSunoApi(model),
-            prompt: isCustomPayload ? lyrics : prompt,
-            style: isCustomPayload ? style : undefined,
-            tags: isCustomPayload ? style : undefined,
-            title: isCustomPayload ? resolvedTitle.slice(0, 80) : undefined,
-            vocalGender: vocalType === "female" ? "f" : vocalType === "male" ? "m" : undefined,
-          }),
+          body: JSON.stringify(requestBody),
         });
 
         const rawText = await upstream.text();
@@ -108,7 +121,9 @@ export async function POST(req: Request) {
           data = {};
         }
 
-        if (upstream.ok) {
+        const apiCode = typeof data.code === "number" ? data.code : upstream.ok ? 200 : upstream.status;
+
+        if (upstream.ok && apiCode === 200) {
           const payload = (data.data as Record<string, unknown>) || data;
           const taskId = payload.taskId || payload.task_id || data.taskId;
 
@@ -171,7 +186,11 @@ export async function POST(req: Request) {
           }
         }
 
-        fallbackReason = `Live AI API returned ${upstream.status}${data.msg ? `: ${String(data.msg)}` : ""}. Switched to Instrumental Demo Mode.`;
+        fallbackReason = `Live AI API error (${apiCode})${data.msg ? `: ${String(data.msg)}` : ""}. Switched to Instrumental Demo Mode.`;
+        return NextResponse.json(
+          { error: `AI Music API Error: ${String(data.msg || apiCode)}`, code: apiCode },
+          { status: 502 }
+        );
       } catch (apiErr) {
         console.error("Live AI API failed, falling back to Option B:", apiErr);
         fallbackReason = "Live AI API unreachable. Switched to Instrumental Demo Mode.";
